@@ -41,15 +41,15 @@ def ts(d: datetime) -> str:
 def history_page(trade, acct, start, end, key_):
     """One page of order history, paced for Webull's limit (2 calls per 2 seconds) with retry on 429."""
     from webull.core.exception.exceptions import ServerException
-    for attempt in range(6):
-        time.sleep(1.5)
+    for attempt in range(10):
+        time.sleep(3)
         try:
             return trade.order_v3.list_order_history(acct, start_time=start, end_time=end, pagination_key=key_)
         except ServerException as e:
             if "TOO_MANY_REQUESTS" not in str(e) and "429" not in str(e):
                 raise
-            wait = 5 * (attempt + 1)
-            print(f"  Webull says slow down; waiting {wait}s")
+            wait = min(15 * (attempt + 1), 90)
+            print(f"  Webull says slow down; waiting {wait}s (try {attempt + 1} of 10)")
             time.sleep(wait)
     sys.exit("Webull kept rate-limiting. Wait a minute and run again.")
 
@@ -95,7 +95,15 @@ def main() -> None:
         sys.exit("More than one account. Run again with the account_id as the 2nd argument.")
 
     # Query a week at a time and follow pagination_key within each window.
+    # Progress is saved after each week, so a re-run picks up where the last one stopped.
+    (ROOT / "exports").mkdir(exist_ok=True)
+    cache = ROOT / "exports" / f".progress_{month}.json"
     groups, start = [], first
+    if cache.exists():
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+        groups = saved["groups"]
+        start = datetime.fromisoformat(saved["next"].replace("Z", "+00:00")).astimezone(NY)
+        print(f"  Resuming from {start:%b %d} ({len(groups)} order groups already saved)")
     while start < after:
         end = min(start + timedelta(days=7), after)
         key_ = None
@@ -109,6 +117,7 @@ def main() -> None:
             key_ = body.get("pagination_key") if isinstance(body, dict) else None
             if not key_:
                 break
+        cache.write_text(json.dumps({"next": ts(end), "groups": groups}), encoding="utf-8")
         print(f"  {start:%b %d} to {end:%b %d}: {len(groups)} order groups so far")
         start = end
 
@@ -147,6 +156,7 @@ def main() -> None:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()) if rows else ["filled_at_ny"])
         w.writeheader()
         w.writerows(rows)
+    cache.unlink(missing_ok=True)
     print(f"\nDone: {len(rows)} filled option orders.\n  {csv_path}\n  {raw}")
 
 
