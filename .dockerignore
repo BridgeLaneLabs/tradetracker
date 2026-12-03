@@ -12,3 +12,7 @@ docs
 *.sh
 compose*.yaml
 **/__pycache__
+exports
+.webull
+conf
+scripts
