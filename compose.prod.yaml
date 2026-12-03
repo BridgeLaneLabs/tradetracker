@@ -1,16 +1,19 @@
 # Servers (UAT and production). Stands alone: the server needs only this file and .env.
 # It never builds; it runs the image GitHub built and tagged.
 #
-#   /opt/bll/project-template/compose.prod.yaml
-#   /opt/bll/project-template/.env          (TUNNEL_TOKEN, IMAGE_TAG=uat or prod)
+#   /opt/bll/tradetracker/compose.prod.yaml
+#   /opt/bll/tradetracker/.env          (TUNNEL_TOKEN, IMAGE_TAG=uat or prod)
 #   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
 #
 # The tunnel's route in Cloudflare points at http://web:8000.
-name: project-template
+name: tradetracker
 
 services:
   web:
-    image: ghcr.io/bridgelanelabs/project-template:${IMAGE_TAG:?Set IMAGE_TAG in .env (uat or prod)}
+    image: ghcr.io/bridgelanelabs/tradetracker:${IMAGE_TAG:?Set IMAGE_TAG in .env (uat or prod)}
+    env_file: .env
+    volumes:
+      - data:/data          # the SQLite journal; back this up
     restart: unless-stopped
 
   tunnel:
@@ -22,3 +25,6 @@ services:
       web:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  data:

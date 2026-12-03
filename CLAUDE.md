@@ -1,4 +1,4 @@
-# Project Template — notes for Claude
+# Trade Tracker — notes for Claude
 
 A Bridge Lane Labs project. Owner: Derek Augustine (Pittsburgh).
 Read `README.md` for what it is, `docs/WORKFLOW.md` for how every Bridge Lane Labs project ships, and `docs/HANDOFF.md` for where things stand. Follow the workflow; don't skip stages.
@@ -12,7 +12,7 @@ Read `README.md` for what it is, `docs/WORKFLOW.md` for how every Bridge Lane La
 - When you stop, update `docs/HANDOFF.md`: what's done, what's next, anything waiting on Derek.
 
 ## Run and check
-- Local: `docker compose up --build -d` → http://localhost:8199 , `/health` → `{"status":"ok"}`
+- Local: `docker compose up --build -d` → http://localhost:8105 , `/health` → `{"status":"ok"}`
 - Review link: VS Code task **Review: start session** (or `review.ps1` / `review.sh`)
 - A change is "done" only when it runs from a fresh clone and CI is green.
 
