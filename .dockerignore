@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.gitignore
+.env
+.env.example
+archive
+_to_delete
+docs
+*.md
+*.ps1
+*.sh
+compose*.yaml
+**/__pycache__

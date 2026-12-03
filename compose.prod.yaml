@@ -1,0 +1,24 @@
+# Servers (UAT and production). Stands alone: the server needs only this file and .env.
+# It never builds; it runs the image GitHub built and tagged.
+#
+#   /opt/bll/project-template/compose.prod.yaml
+#   /opt/bll/project-template/.env          (TUNNEL_TOKEN, IMAGE_TAG=uat or prod)
+#   docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d
+#
+# The tunnel's route in Cloudflare points at http://web:8000.
+name: project-template
+
+services:
+  web:
+    image: ghcr.io/bridgelanelabs/project-template:${IMAGE_TAG:?Set IMAGE_TAG in .env (uat or prod)}
+    restart: unless-stopped
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.1
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped

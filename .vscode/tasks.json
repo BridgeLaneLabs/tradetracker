@@ -1,0 +1,111 @@
+{
+  // Ctrl+Shift+P > "Tasks: Run Task", then pick one. Every step of docs/WORKFLOW.md lives here.
+  // Ship and Prod tasks use the GitHub CLI (gh). Install once: winget install GitHub.cli, then gh auth login.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Local: start",
+      "detail": "Build and run on this PC (address printed at the end)",
+      "type": "shell",
+      "command": "docker compose up --build -d; docker compose port web 8000",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Local: stop",
+      "type": "shell",
+      "command": "docker compose down",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Review: start session",
+      "detail": "Live edits + a shareable link (copied to clipboard on Windows)",
+      "type": "shell",
+      "command": "./review.sh",
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\review.ps1"]
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Review: show link",
+      "type": "shell",
+      "command": "./review.sh link",
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\review.ps1", "link"]
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Review: end session",
+      "detail": "Close the link; the local site keeps running",
+      "type": "shell",
+      "command": "./review.sh stop",
+      "windows": {
+        "command": "powershell.exe",
+        "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\review.ps1", "stop"]
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Ship: open pull request",
+      "detail": "After you've approved the commit. Title and body come from the commits.",
+      "type": "shell",
+      "command": "git push -u origin HEAD; gh pr create --fill --web",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Ship: watch CI",
+      "detail": "Follow the latest GitHub build check live",
+      "type": "shell",
+      "command": "gh run watch",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "UAT: open",
+      "type": "shell",
+      "command": "start https://uat-project-template.bridgelanelabs.com",
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Prod: promote to production",
+      "detail": "Tags the UAT-approved image as prod. Asks for the commit and a yes first.",
+      "type": "shell",
+      "command": "if ('${input:confirm}' -ne 'yes') { 'Cancelled.'; exit 1 }; gh workflow run promote.yml -f sha=${input:sha}; Start-Sleep 3; gh run watch",
+      "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Prod: status",
+      "detail": "Is production up?",
+      "type": "shell",
+      "command": "curl.exe -fsS https://project-template.bridgelanelabs.com/health",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "sha",
+      "type": "promptString",
+      "description": "Commit to promote (7 characters, the one UAT is running: see the sha- tag in GitHub Packages)"
+    },
+    {
+      "id": "confirm",
+      "type": "pickString",
+      "description": "Promote this commit to PRODUCTION?",
+      "options": ["no", "yes"],
+      "default": "no"
+    }
+  ]
+}

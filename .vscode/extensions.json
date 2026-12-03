@@ -1,0 +1,9 @@
+{
+  // VS Code offers to install these when you open the project.
+  "recommendations": [
+    "ms-azuretools.vscode-containers",
+    "github.vscode-github-actions",
+    "github.vscode-pull-request-github",
+    "anthropic.claude-code"
+  ]
+}

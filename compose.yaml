@@ -1,0 +1,10 @@
+# Local run:  docker compose up --build -d   ->  http://localhost:8199
+name: project-template
+
+services:
+  web:
+    build: .
+    image: project-template:local
+    ports:
+      - "127.0.0.1:8199:8000"   # local only; each project gets its own port (see docs/WORKFLOW.md)
+    restart: unless-stopped

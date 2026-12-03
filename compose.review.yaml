@@ -1,0 +1,14 @@
+# Review mode: site/ is live-mounted (edits show on refresh, no rebuild)
+# and a Cloudflare quick tunnel gives a shareable https link.
+# Use review.ps1 / review.sh or the VS Code "Review" tasks rather than running this directly.
+services:
+  web:
+    volumes:
+      - ./site:/srv/site:ro
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.11.1
+    command: tunnel --no-autoupdate --url http://web:8000
+    depends_on:
+      - web
+    restart: unless-stopped
