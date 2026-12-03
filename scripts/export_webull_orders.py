@@ -12,6 +12,7 @@ Read-only: this script only lists accounts and orders. It never places anything.
 import csv
 import json
 import sys
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -34,6 +35,22 @@ def load_env() -> dict:
 
 def ts(d: datetime) -> str:
     return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def history_page(trade, acct, start, end, key_):
+    """One page of order history, paced for Webull's limit (2 calls per 2 seconds) with retry on 429."""
+    from webull.core.exception.exceptions import ServerException
+    for attempt in range(6):
+        time.sleep(1.5)
+        try:
+            return trade.order_v3.list_order_history(acct, start_time=start, end_time=end, pagination_key=key_)
+        except ServerException as e:
+            if "TOO_MANY_REQUESTS" not in str(e) and "429" not in str(e):
+                raise
+            wait = 5 * (attempt + 1)
+            print(f"  Webull says slow down; waiting {wait}s")
+            time.sleep(wait)
+    sys.exit("Webull kept rate-limiting. Wait a minute and run again.")
 
 
 def main() -> None:
@@ -78,7 +95,7 @@ def main() -> None:
         end = min(start + timedelta(days=7), after)
         key_ = None
         while True:
-            r = trade.order_v3.list_order_history(acct, start_time=ts(start), end_time=ts(end), pagination_key=key_)
+            r = history_page(trade, acct, ts(start), ts(end), key_)
             if r.status_code != 200:
                 sys.exit(f"Order history failed ({r.status_code}) for {start:%Y-%m-%d}: {r.text}")
             body = r.json()
