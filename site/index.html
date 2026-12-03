@@ -2,31 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project Template</title>
-<meta name="description" content="Project Template — coming soon.">
-<style>
-  :root { --ink: #f4f2ee; --muted: #9aa5ad; --ground: #0f1418; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; min-height: 100%; background: var(--ground); color: var(--ink);
-    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 18vh 24px 64px; }
-  h1 { margin: 0 0 12px; font-size: clamp(36px, 7vw, 64px); line-height: 1.05; letter-spacing: -.01em; }
-  .lead { margin: 0 0 28px; color: #c9d1d6; font-size: clamp(18px, 2.4vw, 21px); }
-  .status { display: inline-block; padding: 6px 12px; border: 1px solid #3a444b; border-radius: 999px;
-    color: var(--muted); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
-  footer { max-width: 720px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 13px; }
-  footer a { color: var(--muted); }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1418">
+<title>Trade Tracker</title>
+<meta name="description" content="A fast phone journal for SPY option trades.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="top">
+  <div class="spot"><span class="sym">SPY</span> <span id="spot">—</span></div>
+  <div id="day" class="day"></div>
+</header>
+
 <main>
-  <h1>Project Template</h1>
-  <p class="lead">One or two plain sentences: what it does and who it's for.</p>
-  <span class="status">Coming soon</span>
+  <!-- TRADE: the in-session screen. Strike, contracts, (feeling, setup), save. -->
+  <section id="tab-trade" class="tab active">
+    <div id="open-trades"></div>
+
+    <div class="card">
+      <div class="row between">
+        <div class="seg" id="right">
+          <button data-v="C" class="on">Call</button><button data-v="P">Put</button>
+        </div>
+        <div class="seg" id="expiry">
+          <button data-v="0" class="on">0DTE</button><button data-v="1">1DTE</button>
+        </div>
+      </div>
+      <div class="row between small">
+        <button class="ghost" id="shift-down">− 5</button>
+        <span class="muted">Strike</span>
+        <button class="ghost" id="shift-up">+ 5</button>
+      </div>
+      <div id="strikes" class="grid strikes"></div>
+
+      <div class="label">Contracts</div>
+      <div id="qty" class="chips"></div>
+
+      <div class="label">Feeling</div>
+      <div id="feeling" class="chips"></div>
+
+      <div class="label">Setup</div>
+      <div id="setup" class="chips"></div>
+
+      <button id="save" class="primary" disabled>Log entry</button>
+    </div>
+  </section>
+
+  <!-- MORNING: once a day, before the open. -->
+  <section id="tab-morning" class="tab">
+    <div class="card">
+      <div class="label">Bias</div>
+      <div class="seg wide" id="bias">
+        <button data-v="bull">Bull</button><button data-v="chop">Chop</button><button data-v="bear">Bear</button>
+      </div>
+      <div class="label">Premarket read</div>
+      <textarea id="premarket" rows="4" placeholder="Levels, overnight action, news…"></textarea>
+      <div class="label">Plan for today</div>
+      <textarea id="plan" rows="4" placeholder="What I'll trade, what I won't, max loss…"></textarea>
+      <button id="save-plan" class="primary">Save</button>
+      <div id="plan-saved" class="muted center"></div>
+    </div>
+  </section>
+
+  <!-- REVIEW: evening notes on each trade. -->
+  <section id="tab-review" class="tab">
+    <div class="row between">
+      <button class="ghost" id="prev-day">‹</button>
+      <input type="date" id="review-day">
+      <button class="ghost" id="next-day">›</button>
+    </div>
+    <div id="review-plan" class="card muted"></div>
+    <div id="review-list"></div>
+  </section>
 </main>
-<footer>
-  A <a href="https://bridgelanelabs.com">Bridge Lane Labs</a> project · Pittsburgh, PA
+
+<nav class="tabs">
+  <button data-tab="morning">Morning</button>
+  <button data-tab="trade" class="on">Trade</button>
+  <button data-tab="review">Review</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+
+<footer class="credit">
+  A <a href="https://bridgelanelabs.com">Bridge Lane Labs</a> project
 </footer>
+
+<script src="app.js"></script>
 </body>
 </html>

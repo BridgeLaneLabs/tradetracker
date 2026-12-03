@@ -72,7 +72,7 @@
     {
       "label": "UAT: open",
       "type": "shell",
-      "command": "start https://uat-project-template.bridgelanelabs.com",
+      "command": "start https://uat-tradetracker.bridgelanelabs.com",
       "presentation": { "reveal": "silent" },
       "problemMatcher": []
     },
@@ -89,7 +89,7 @@
       "label": "Prod: status",
       "detail": "Is production up?",
       "type": "shell",
-      "command": "curl.exe -fsS https://project-template.bridgelanelabs.com/health",
+      "command": "curl.exe -fsS https://tradetracker.bridgelanelabs.com/health",
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
     }

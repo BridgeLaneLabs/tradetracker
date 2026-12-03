@@ -1,8 +1,8 @@
-# Project Template
+# Trade Tracker
 
-One or two plain sentences: what it is and who it's for.
+A fast phone journal for Derek's SPY option trades: log an entry in about five taps during the session, write the premarket plan once a day, and review each trade in the evening. An after-close sync with Webull (coming) matches real fills to logged trades and flags anything unlogged.
 
-**Production:** https://project-template.bridgelanelabs.com · **UAT:** https://uat-project-template.bridgelanelabs.com (login required)
+**Production:** https://tradetracker.bridgelanelabs.com · **UAT:** https://uat-tradetracker.bridgelanelabs.com (login required)
 
 ## Run it locally
 
@@ -12,7 +12,7 @@ Needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 docker compose up --build -d
 ```
 
-Open **http://localhost:8199**. Health check: `/health` → `{"status":"ok"}`. Stop: `docker compose down`.
+Open **http://localhost:8105**. Health check: `/health` → `{"status":"ok"}`. Stop: `docker compose down`.
 
 In VS Code, everything is under **Ctrl+Shift+P → Tasks: Run Task** (Local, Review, Ship, UAT, Prod).
 
@@ -26,8 +26,10 @@ Local → pull request → UAT (customer signs off) → **Promote to production*
 
 | Path | What |
 |---|---|
-| `site/` | The page(s) |
-| `app/main.py` | FastAPI: serves `site/` and `/health`; add API routes here |
+| `site/` | The phone app (plain HTML/CSS/JS, installable to the home screen) |
+| `app/main.py` | FastAPI: serves `site/`, `/health`, and the JSON API under `/api` |
+| `app/db.py` | SQLite schema (trades, legs, day plans, setups) on the `/data` volume |
+| `app/quotes.py` | SPY price for centering the strike picker |
 | `Dockerfile` | Python 3.12 slim, non-root, built-in health check |
 | `compose.yaml` | Local run (bound to 127.0.0.1) |
 | `compose.review.yaml`, `review.ps1`, `review.sh` | Review sessions with a quick-tunnel link |
@@ -35,13 +37,3 @@ Local → pull request → UAT (customer signs off) → **Promote to production*
 | `.github/workflows/` | CI (build check, publish image) and Promote to production |
 | `.vscode/tasks.json` | The workflow as VS Code tasks |
 | `CLAUDE.md`, `docs/HANDOFF.md` | Notes for Claude: how we work, and where things stand |
-
----
-
-## Using this template (delete this section after)
-
-1. In GitHub: open the template repo → **Use this template → Create a new repository** (owner BridgeLaneLabs, name per `docs/WORKFLOW.md`).
-2. Clone it to `D:\dev\<name>` and open it in VS Code.
-3. Run `powershell -ExecutionPolicy Bypass -File .\init.ps1`. It asks for the repo name, product name, local port and production address, and fills them in everywhere.
-4. Review the changes in Source Control, delete `init.ps1` and `init.sh`, write the real description above, commit.
-5. `docker compose up --build -d` and check the local address. Then follow `docs/WORKFLOW.md` from step 2.

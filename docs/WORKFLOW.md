@@ -56,6 +56,7 @@ Servers are built with `server/bootstrap.sh` (in the `bridgelanelabs-web` repo).
 | 8102 | dentlines-web |
 | 8103 | rantface-web |
 | 8104 | diyreal-web |
+| 8105 | tradetracker |
 
 Products with their own domain also get a redirect from `<project>.bridgelanelabs.com` (Cloudflare redirect rule).
 

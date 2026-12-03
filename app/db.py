@@ -1,0 +1,99 @@
+"""SQLite storage. One file on a Docker volume (DATA_DIR, default /data).
+
+Model:
+  day_plans  one row per trading day: the premarket read and plan
+  trades     one position, from first contract bought until flat again
+  legs       each buy (entry or pyramid add) and sell (trim or exit) inside a trade
+  setups     the tap-to-pick reasons shown on the entry screen
+"""
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
+DB_PATH = DATA_DIR / "tradetracker.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS day_plans (
+  day           TEXT PRIMARY KEY,          -- YYYY-MM-DD, market (New York) date
+  bias          TEXT,                      -- bull / bear / chop
+  premarket_read TEXT,
+  plan          TEXT,
+  updated_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS setups (
+  id    INTEGER PRIMARY KEY,
+  name  TEXT NOT NULL UNIQUE,
+  sort  INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS trades (
+  id            INTEGER PRIMARY KEY,
+  day           TEXT NOT NULL,
+  underlying    TEXT NOT NULL DEFAULT 'SPY',
+  right         TEXT NOT NULL CHECK (right IN ('C','P')),
+  strike        REAL NOT NULL,
+  expiry        TEXT NOT NULL,             -- YYYY-MM-DD
+  setup         TEXT,
+  feeling_entry TEXT,
+  feeling_exit  TEXT,
+  note          TEXT,
+  went_right    TEXT,
+  went_wrong    TEXT,
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  source        TEXT NOT NULL DEFAULT 'manual',   -- manual / webull (unlogged, found by sync)
+  spot_at_entry REAL,                      -- SPY price when logged
+  opened_at     TEXT NOT NULL,
+  closed_at     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS legs (
+  id        INTEGER PRIMARY KEY,
+  trade_id  INTEGER NOT NULL REFERENCES trades(id) ON DELETE CASCADE,
+  action    TEXT NOT NULL CHECK (action IN ('BUY','SELL')),
+  qty       INTEGER NOT NULL CHECK (qty > 0),
+  price     REAL,                          -- optional when logged by hand; the sync fills it in
+  at        TEXT NOT NULL,                 -- ISO time, UTC
+  source    TEXT NOT NULL DEFAULT 'manual'
+);
+
+CREATE INDEX IF NOT EXISTS trades_day ON trades(day);
+CREATE INDEX IF NOT EXISTS legs_trade ON legs(trade_id);
+"""
+
+DEFAULT_SETUPS = [
+    "Breakout", "Pullback", "Reversal", "VWAP reclaim", "Trend continuation",
+    "Level rejection", "Scalp", "Other",
+]
+
+
+def connect() -> sqlite3.Connection:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    return conn
+
+
+@contextmanager
+def db():
+    conn = connect()
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init() -> None:
+    with db() as conn:
+        conn.executescript(SCHEMA)
+        if conn.execute("SELECT COUNT(*) FROM setups").fetchone()[0] == 0:
+            conn.executemany(
+                "INSERT INTO setups(name, sort) VALUES (?, ?)",
+                [(n, i) for i, n in enumerate(DEFAULT_SETUPS)],
+            )
