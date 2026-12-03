@@ -1,7 +1,7 @@
 # Trade Tracker — notes for Claude
 
 A Bridge Lane Labs project. Owner: Derek Augustine (Pittsburgh).
-Read `README.md` for what it is, `docs/WORKFLOW.md` for how every Bridge Lane Labs project ships, and `docs/HANDOFF.md` for where things stand. Follow the workflow; don't skip stages.
+Read `README.md` for what it is, `docs/HOW-IT-WORKS.md` for how the pieces fit and what to do when something breaks, `docs/WORKFLOW.md` for how every Bridge Lane Labs project ships, and `docs/HANDOFF.md` for where things stand. Follow the workflow; don't skip stages.
 
 ## How Derek wants to work
 - Derek follows along in VS Code and approves changes. **Explain what you're about to do before doing it**, in plain words.
@@ -11,7 +11,15 @@ Read `README.md` for what it is, `docs/WORKFLOW.md` for how every Bridge Lane La
 - If something is unclear, ask. Don't guess at business decisions (pricing, names, what a product does).
 - When you stop, update `docs/HANDOFF.md`: what's done, what's next, anything waiting on Derek.
 
+## Test first (every change, no exceptions)
+1. Before changing behaviour, write or update a test in `tests/` that shows what should happen, and run it to see it fail.
+2. Then change the code until it passes. Run the whole suite: `python -m pytest -q`.
+3. A bug fix starts with a test that reproduces the bug.
+4. CI runs the tests on every pull request; red tests block the merge. Never skip, delete or loosen a test to get green.
+If a change truly can't be tested (pure styling), say so in the PR.
+
 ## Run and check
+- Tests: `pip install -r requirements-dev.txt`, then `python -m pytest -q` (fast, no Docker needed)
 - Local: `docker compose up --build -d` → http://localhost:8105 , `/health` → `{"status":"ok"}`
 - Review link: VS Code task **Review: start session** (or `review.ps1` / `review.sh`)
 - A change is "done" only when it runs from a fresh clone and CI is green.
