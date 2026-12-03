@@ -5,7 +5,6 @@ const SPAN = 10;                      // strikes shown each side of the money
 
 const ui = { right: "C", expiry: 0, strike: null, qty: null, feeling: null, setup: null, center: null };
 let state = null;
-let reviewDay = null;
 
 // ---------- helpers ----------
 async function api(method, path, body) {
@@ -156,47 +155,7 @@ async function savePlan() {
   toast("Plan saved"); await reload();
 }
 
-// ---------- review ----------
-async function renderReview() {
-  const day = reviewDay || state.today;
-  $("#review-day").value = day;
-  const s = day === state.day ? state : await api("GET", `/api/state?day=${day}`);
-  const p = s.plan;
-  $("#review-plan").textContent = p ? `${(p.bias || "").toUpperCase()} · ${p.plan || p.premarket_read || ""}` : "No morning plan logged.";
-  const box = $("#review-list"); box.innerHTML = "";
-  if (!s.trades.length) box.append(el("div", { class: "muted center" }, "No trades this day."));
-  for (const t of s.trades) {
-    const legs = t.legs.map((l) => `${l.action === "BUY" ? "+" : "−"}${l.qty} ${timeNY(l.at)}${l.price != null ? " @" + l.price : ""}`).join(" · ");
-    const card = el("div", { class: `card rev pos ${t.right}` },
-      el("div", { class: "row between" },
-        el("h3", {}, `${t.bought_qty}× ${fmtStrike(t.strike)}${t.right}`),
-        el("span", { class: "tag" + (t.status === "open" ? " warn" : "") }, t.status)),
-      el("div", { class: "legs" }, `${t.setup || "no setup"} · in: ${t.feeling_entry || "—"} · out: ${t.feeling_exit || "—"}`),
-      el("div", { class: "legs" }, legs));
-    for (const [k, ph] of [["went_right", "What went right"], ["went_wrong", "What went wrong"], ["note", "Notes"]]) {
-      const ta = el("textarea", { rows: "2", placeholder: ph });
-      ta.value = t[k] || "";
-      ta.addEventListener("change", () => api("PATCH", `/api/trades/${t.id}`, { [k]: ta.value }).then(() => toast("Saved")));
-      card.append(ta);
-    }
-    const last = t.legs[t.legs.length - 1];
-    const row = el("div", { class: "row" });
-    if (t.legs.length > 1) row.append(el("button", { class: "ghost", on: { click: async () => {
-      await api("DELETE", `/api/legs/${last.id}`); toast("Undone"); await reload(); } } }, "Undo last fill"));
-    row.append(el("button", { class: "ghost", on: { click: async () => {
-      if (!confirmDelete(card)) return;
-      await api("DELETE", `/api/trades/${t.id}`); toast("Deleted"); await reload(); } } }, "Delete trade"));
-    card.append(row);
-    box.append(card);
-  }
-}
-// Two taps to delete, no browser dialog.
-function confirmDelete(card) {
-  if (card.dataset.armed) return true;
-  card.dataset.armed = "1"; toast("Tap delete again to confirm");
-  setTimeout(() => delete card.dataset.armed, 3000);
-  return false;
-}
+// ---------- tickets + stats: see tickets.js ----------
 
 // ---------- wiring ----------
 async function reload() {
@@ -206,12 +165,12 @@ async function reload() {
   chips("#feeling", state.feelings, "feeling");
   chips("#setup", state.setups, "setup");
   renderStrikes(); refreshSave(); renderOpen(); renderMorning();
-  if ($("#tab-review").classList.contains("active")) renderReview();
 }
 function showTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
-  if (name === "review") renderReview();
+  if (name === "tickets") renderTickets();
+  if (name === "stats") renderStats();
   store("tab", name);
 }
 
@@ -222,10 +181,6 @@ $("#shift-up").onclick = () => { ui.center += 5; renderStrikes(); };
 $("#shift-down").onclick = () => { ui.center -= 5; renderStrikes(); };
 $("#save").onclick = saveTrade;
 $("#save-plan").onclick = savePlan;
-$("#review-day").onchange = (e) => { reviewDay = e.target.value; renderReview(); };
-$("#prev-day").onclick = () => { reviewDay = shiftDay(-1); renderReview(); };
-$("#next-day").onclick = () => { reviewDay = shiftDay(1); renderReview(); };
-function shiftDay(n) { const d = new Date((reviewDay || state.today) + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
 document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
 ui.right = load("right", "C");

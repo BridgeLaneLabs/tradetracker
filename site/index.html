@@ -66,22 +66,39 @@
     </div>
   </section>
 
-  <!-- REVIEW: evening notes on each trade. -->
-  <section id="tab-review" class="tab">
-    <div class="row between">
-      <button class="ghost" id="prev-day">‹</button>
-      <input type="date" id="review-day">
-      <button class="ghost" id="next-day">›</button>
+  <!-- TICKETS: every trade, pulled from Webull and matched to what was logged. Answer and edit here. -->
+  <section id="tab-tickets" class="tab">
+    <div class="card">
+      <div class="row between wrap">
+        <select id="tk-range" class="range"></select>
+        <button id="sync" class="accent">Get trades from Webull</button>
+      </div>
+      <div id="tk-custom" class="row custom" hidden>
+        <input type="date" id="tk-from"> <span class="muted">to</span> <input type="date" id="tk-to">
+      </div>
+      <div id="sync-status" class="muted small-text"></div>
     </div>
-    <div id="review-plan" class="card muted"></div>
-    <div id="review-list"></div>
+    <div id="tk-filters" class="chips filters"></div>
+    <div id="tk-list"></div>
+  </section>
+
+  <!-- STATS: what the numbers say. -->
+  <section id="tab-stats" class="tab">
+    <div class="row between wrap">
+      <select id="st-range" class="range"></select>
+      <div id="st-custom" class="row custom" hidden>
+        <input type="date" id="st-from"> <span class="muted">to</span> <input type="date" id="st-to">
+      </div>
+    </div>
+    <div id="st-body"></div>
   </section>
 </main>
 
 <nav class="tabs">
   <button data-tab="morning">Morning</button>
   <button data-tab="trade" class="on">Trade</button>
-  <button data-tab="review">Review</button>
+  <button data-tab="tickets">Tickets<span id="tab-badge" class="badge" hidden></span></button>
+  <button data-tab="stats">Stats</button>
 </nav>
 
 <div id="toast" class="toast"></div>
@@ -91,5 +108,6 @@
 </footer>
 
 <script src="app.js"></script>
+<script src="tickets.js"></script>
 </body>
 </html>

@@ -60,6 +60,35 @@ CREATE TABLE IF NOT EXISTS legs (
   source    TEXT NOT NULL DEFAULT 'manual'
 );
 
+-- Raw filled orders from Webull, one row per order (the broker's truth).
+CREATE TABLE IF NOT EXISTS broker_orders (
+  order_id    TEXT PRIMARY KEY,
+  underlying  TEXT NOT NULL,
+  right       TEXT NOT NULL,
+  strike      REAL NOT NULL,
+  expiry      TEXT NOT NULL,
+  side        TEXT NOT NULL,             -- BUY / SELL
+  intent      TEXT,                      -- BUY_TO_OPEN, SELL_TO_CLOSE, ...
+  qty         INTEGER NOT NULL,
+  price       REAL,
+  filled_at   TEXT NOT NULL,             -- ISO UTC
+  status      TEXT,
+  raw         TEXT
+);
+CREATE INDEX IF NOT EXISTS broker_orders_contract ON broker_orders(underlying, right, strike, expiry, filled_at);
+
+CREATE TABLE IF NOT EXISTS sync_runs (
+  id          INTEGER PRIMARY KEY,
+  started_at  TEXT NOT NULL,
+  finished_at TEXT,
+  range_from  TEXT, range_to TEXT,
+  status      TEXT NOT NULL,             -- running / done / error
+  message     TEXT,
+  orders      INTEGER DEFAULT 0,
+  new_trades  INTEGER DEFAULT 0,
+  matched     INTEGER DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS trades_day ON trades(day);
 CREATE INDEX IF NOT EXISTS legs_trade ON legs(trade_id);
 """
@@ -89,9 +118,24 @@ def db():
         conn.close()
 
 
+# Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS.
+MIGRATIONS = {
+    "trades": {
+        "broker_key": "TEXT",          # order_id of the first broker fill; set once matched/imported
+        "broker_checked": "INTEGER NOT NULL DEFAULT 0",  # 1 once a sync covered this trade's day
+    },
+}
+
+
 def init() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
+        for table, cols in MIGRATIONS.items():
+            have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            for col, decl in cols.items():
+                if col not in have:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS trades_broker_key ON trades(broker_key) WHERE broker_key IS NOT NULL")
         if conn.execute("SELECT COUNT(*) FROM setups").fetchone()[0] == 0:
             conn.executemany(
                 "INSERT INTO setups(name, sort) VALUES (?, ?)",

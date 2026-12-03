@@ -3,7 +3,7 @@
 Serves the site/ folder (the app itself), a small JSON API under /api, and /health.
 No login in the app: in UAT and production, Cloudflare Access sits in front.
 """
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import db, quotes
+from . import db, quotes, stats, sync
 
 SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 NY = ZoneInfo("America/New_York")
@@ -49,7 +49,21 @@ def _trade_dict(conn, row) -> dict:
     t["legs"] = legs
     t["open_qty"] = sum(l["qty"] if l["action"] == "BUY" else -l["qty"] for l in legs)
     t["bought_qty"] = sum(l["qty"] for l in legs if l["action"] == "BUY")
-    return t
+    return stats.enrich(t)
+
+
+def _range(rng: str | None, frm: date | None, to: date | None) -> tuple[date, date]:
+    """'today', '7', '30', '90', 'ytd', 'all' or 'custom' (with frm/to) -> inclusive market days."""
+    today = datetime.now(NY).date()
+    if rng == "custom" and frm:
+        return frm, to or today
+    if rng == "ytd":
+        return date(today.year, 1, 1), today
+    if rng == "all":
+        return date(2018, 5, 21), today
+    if rng and rng.isdigit():
+        return today - timedelta(days=int(rng) - 1), today
+    return today, today
 
 
 @app.get("/api/state")
@@ -117,6 +131,7 @@ class Leg(BaseModel):
 
 class TradeEdit(BaseModel):
     setup: str | None = None
+    right: Literal["C", "P"] | None = None
     feeling_entry: str | None = None
     feeling_exit: str | None = None
     note: str | None = None
@@ -214,6 +229,60 @@ def delete_leg(leg_id: int) -> dict:
         elif t["open_qty"] <= 0 and t["status"] == "open":
             conn.execute("UPDATE trades SET status='closed', closed_at=? WHERE id = ?", (now_utc(), t["id"]))
         return _trade_dict(conn, _get(conn, leg["trade_id"]))
+
+
+# ---------- tickets (every trade, for answering and editing) ----------
+
+@app.get("/api/tickets")
+def tickets(range: str = "30", frm: date | None = None, to: date | None = None, show: str = "needs") -> dict:
+    a, b = _range(range, frm, to)
+    with db.db() as conn:
+        rows = [_trade_dict(conn, r) for r in conn.execute(
+            "SELECT * FROM trades WHERE day BETWEEN ? AND ? ORDER BY opened_at DESC, id DESC", (a.isoformat(), b.isoformat()))]
+        setups = [r["name"] for r in conn.execute("SELECT name FROM setups WHERE active = 1 ORDER BY sort, name")]
+    counts = {"all": len(rows), "needs": sum(1 for t in rows if t["needs"]),
+              "unlogged": sum(1 for t in rows if "unlogged" in t["needs"]),
+              "missing": sum(1 for t in rows if t["not_in_broker"])}
+    if show == "needs":
+        rows = [t for t in rows if t["needs"]]
+    elif show == "unlogged":
+        rows = [t for t in rows if "unlogged" in t["needs"]]
+    elif show == "missing":
+        rows = [t for t in rows if t["not_in_broker"]]
+    return {"from": a.isoformat(), "to": b.isoformat(), "counts": counts, "trades": rows,
+            "setups": setups, "feelings": FEELINGS}
+
+
+# ---------- analysis ----------
+
+@app.get("/api/stats")
+def get_stats(range: str = "30", frm: date | None = None, to: date | None = None) -> dict:
+    a, b = _range(range, frm, to)
+    with db.db() as conn:
+        rows = [_trade_dict(conn, r) for r in conn.execute(
+            "SELECT * FROM trades WHERE day BETWEEN ? AND ? ORDER BY opened_at", (a.isoformat(), b.isoformat()))]
+    return {"from": a.isoformat(), "to": b.isoformat(), **stats.summarize(rows)}
+
+
+# ---------- Webull sync ----------
+
+class SyncRequest(BaseModel):
+    range: str = "today"
+    frm: date | None = None
+    to: date | None = None
+
+
+@app.get("/api/sync")
+def sync_status() -> dict:
+    return sync.status()
+
+
+@app.post("/api/sync")
+def sync_start(body: SyncRequest) -> dict:
+    a, b = _range(body.range, body.frm, body.to)
+    start = datetime(a.year, a.month, a.day, tzinfo=NY)
+    end = datetime(b.year, b.month, b.day, tzinfo=NY) + timedelta(days=1)
+    return sync.start(start, min(end, datetime.now(NY) + timedelta(minutes=1)))
 
 
 # Everything else is the static site. Add API routes above this line.
