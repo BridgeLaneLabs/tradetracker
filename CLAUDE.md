@@ -11,6 +11,16 @@ Read `README.md` for what it is, `docs/HOW-IT-WORKS.md` for how the pieces fit a
 - If something is unclear, ask. Don't guess at business decisions (pricing, names, what a product does).
 - When you stop, update `docs/HANDOFF.md`: what's done, what's next, anything waiting on Derek.
 
+## Two Claudes, one repo
+Derek works with Claude in two places: **Claude Code in VS Code** (this folder, `D:\dev\tradetracker` on his Windows PC) and **Claude in a claude.ai project** (planning, research, server help, tracked threads). Neither can see the other's chat. This repo is the shared memory.
+- **Starting a session:** `git fetch` and `git status`, read `docs/HANDOFF.md`, and check open pull requests. Work may have landed from the other side.
+- **Ending a session:** update `docs/HANDOFF.md` (done, next, waiting on Derek) in the same branch as the work.
+- **Facts both need:**
+  - Webull's API only answers from whitelisted server IPs, so Webull calls never work from this PC. Run them on the server.
+  - SSH alias `bll-prod-01` (key in `~/.ssh/bll-prod-01`, user `ubuntu`).
+  - UAT lives at `/opt/bll/tradetracker-uat` on that server.
+  - See `docs/HOW-IT-WORKS.md` for the rest.
+
 ## Test first (every change, no exceptions)
 1. Before changing behaviour, write or update a test in `tests/` that shows what should happen, and run it to see it fail.
 2. Then change the code until it passes. Run the whole suite: `python -m pytest -q`.
