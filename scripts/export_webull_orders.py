@@ -2,7 +2,8 @@
 
 Run from the repo folder on your PC (needs Python 3.10+):
     py -m pip install webull-openapi-python-sdk==3.1.2
-    py scripts\\export_webull_orders.py 2026-11
+    py scripts\\export_webull_orders.py 2026-11     (one month)
+    py scripts\\export_webull_orders.py 2026        (whole year, up to today)
 
 Reads WEBULL_APP_KEY / WEBULL_APP_SECRET from .env. The first run asks Webull for an
 access token: open the Webull app -> Menu -> Messages -> OpenAPI Notifications ->
@@ -56,8 +57,12 @@ def history_page(trade, acct, start, end, key_):
 def main() -> None:
     month = sys.argv[1] if len(sys.argv) > 1 else (date.today().replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
     want_account = sys.argv[2] if len(sys.argv) > 2 else None
-    first = datetime.strptime(month + "-01", "%Y-%m-%d").replace(tzinfo=NY)
-    after = (first + timedelta(days=32)).replace(day=1)
+    if len(month) == 4:  # a whole year, e.g. 2026 (up to today)
+        first = datetime(int(month), 1, 1, tzinfo=NY)
+        after = min(datetime(int(month) + 1, 1, 1, tzinfo=NY), datetime.now(NY) + timedelta(days=1))
+    else:                # one month, e.g. 2026-11
+        first = datetime.strptime(month + "-01", "%Y-%m-%d").replace(tzinfo=NY)
+        after = (first + timedelta(days=32)).replace(day=1)
 
     env = load_env()
     key, secret = env.get("WEBULL_APP_KEY"), env.get("WEBULL_APP_SECRET")
