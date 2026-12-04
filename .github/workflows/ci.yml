@@ -6,13 +6,13 @@
 #   ghcr.io/<org>/<repo>:sha-<commit>   (permanent; this is what gets promoted)
 #   ghcr.io/<org>/<repo>:uat            (the test server pulls this one)
 # Built for amd64 (PCs) and arm64 (the Oracle servers).
-name: CI
+name: "Test, build & ship to UAT"
 
 on:
   pull_request:
   push:
     branches: [main]
-  # Manual "Run workflow" button (Actions tab -> CI). Run it on main to rebuild
+  # Manual "Run workflow" button (Actions tab -> "Test, build & ship to UAT"). Run it on main to rebuild
   # the UAT image when a merge didn't start CI by itself.
   workflow_dispatch:
 
