@@ -5,6 +5,8 @@ Model:
   trades     one position, from first contract bought until flat again
   legs       each buy (entry or pyramid add) and sell (trim or exit) inside a trade
   setups     the tap-to-pick reasons shown on the entry screen
+  webull_orders  every order Webull sent (any status, any instrument), as-is
+  broker_orders  the filled option orders the sync groups into trades
 """
 import os
 import sqlite3
@@ -76,6 +78,34 @@ CREATE TABLE IF NOT EXISTS broker_orders (
   raw         TEXT
 );
 CREATE INDEX IF NOT EXISTS broker_orders_contract ON broker_orders(underlying, right, strike, expiry, filled_at);
+
+-- Every Webull order as sent, filled or not, options or not: flattened for querying, raw for anything else.
+CREATE TABLE IF NOT EXISTS webull_orders (
+  order_id        TEXT PRIMARY KEY,
+  client_order_id TEXT,
+  symbol          TEXT,                  -- underlying (SPY, QQQ) or stock ticker
+  instrument_type TEXT,                  -- OPTION / EQUITY
+  option_type     TEXT,                  -- C / P, NULL for stock
+  strike          REAL,
+  expiry          TEXT,                  -- YYYY-MM-DD
+  side            TEXT,                  -- BUY / SELL
+  intent          TEXT,                  -- BUY_TO_OPEN, SELL_TO_CLOSE, NULL if Webull sent none
+  status          TEXT,                  -- FILLED / CANCELLED / ...
+  order_type      TEXT,                  -- LIMIT / STOP_LOSS / TRAILING_STOP_LOSS / MARKET
+  time_in_force   TEXT,
+  total_qty       INTEGER,
+  filled_qty      INTEGER,
+  filled_price    REAL,
+  limit_price     REAL,
+  stop_price      REAL,
+  trailing_type   TEXT,
+  trailing_step   REAL,
+  fees            REAL,                  -- sum of all fee lines, dollars
+  placed_at       TEXT,                  -- ISO UTC
+  filled_at       TEXT,                  -- ISO UTC, NULL if never filled
+  raw             TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS webull_orders_placed ON webull_orders(placed_at);
 
 CREATE TABLE IF NOT EXISTS sync_runs (
   id          INTEGER PRIMARY KEY,

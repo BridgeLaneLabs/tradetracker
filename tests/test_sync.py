@@ -1,4 +1,6 @@
 """Webull sync: parsing, grouping fills into positions, matching to the log."""
+from datetime import datetime, timezone
+
 from conftest import order
 
 DAY = ["2026-12-02", "2026-12-03"]
@@ -92,3 +94,86 @@ def test_trades_split_by_market_day_in_new_york(client):
 def test_sync_without_keys_reports_error(client, monkeypatch):
     monkeypatch.delenv("WEBULL_APP_KEY", raising=False)
     assert client.get("/api/sync").json()["configured"] is False
+
+
+# ---------------------------------------------------------------- expiry
+
+AFTER_CLOSE = datetime(2026, 12, 3, 22, 0, tzinfo=timezone.utc)     # 5 PM ET on expiry day
+MIDDAY = datetime(2026, 12, 3, 17, 0, tzinfo=timezone.utc)          # noon ET on expiry day
+
+
+def run_at(c, orders, now):
+    with c.db.db() as conn:
+        c.sync.store_orders(conn, orders)
+        return c.sync.rebuild(conn, DAY, now=now)
+
+
+def test_expired_with_no_exit_closes_at_zero(client):
+    run_at(client, [order("f1", "BUY", 2, 1.50, "2026-12-03T15:00:00Z"),
+                    order("f2", "SELL", 1, 2.00, "2026-12-03T15:30:00Z")], AFTER_CLOSE)
+    (t,) = tickets(client).values()
+    assert t["status"] == "closed"
+    last = t["legs"][-1]
+    assert last["action"] == "SELL" and last["qty"] == 1 and last["price"] == 0 and last["source"] == "expired"
+    assert t["closed_at"].startswith("2026-12-03T21:00:00")                       # 4 PM ET
+    assert t["pnl"] == round((1 * 2.00 - 2 * 1.50) * 100, 2)                      # -$100
+    assert "expired" in (t["note"] or "").lower()
+
+
+def test_open_position_before_expiry_stays_open(client):
+    run_at(client, [order("g1", "BUY", 1, 1.0, "2026-12-03T15:00:00Z")], MIDDAY)
+    (t,) = tickets(client).values()
+    assert t["status"] == "open" and len(t["legs"]) == 1
+
+
+def test_expiry_close_survives_resync(client):
+    orders = [order("h1", "BUY", 1, 1.0, "2026-12-03T15:00:00Z")]
+    run_at(client, orders, AFTER_CLOSE)
+    run_at(client, orders, AFTER_CLOSE)
+    (t,) = tickets(client).values()
+    assert t["status"] == "closed" and [l["source"] for l in t["legs"]] == ["webull", "expired"]
+
+
+def test_flat_position_gets_no_expiry_leg(client):
+    run_at(client, [order("i1", "BUY", 1, 1.0, "2026-12-03T15:00:00Z"),
+                    order("i2", "SELL", 1, 1.2, "2026-12-03T15:05:00Z")], AFTER_CLOSE)
+    (t,) = tickets(client).values()
+    assert all(l["source"] == "webull" for l in t["legs"])
+
+
+# ---------------------------------------------------------------- every order, as Webull sent it
+
+def test_every_order_is_kept_raw(client):
+    stop = order("j1", "SELL", 1, 2.45, "2026-12-03T15:20:39.525Z") | {
+        "order_type": "STOP_LOSS", "stop_price": "2.50", "time_in_force": "DAY", "total_quantity": "1",
+        "place_time_at": "2026-12-03T15:06:22.121Z",
+        "fees": [{"type": "SEC_FEE", "actual_value": "0.01"}, {"type": "CLEARING_FEE", "actual_value": "0.03"}]}
+    cancelled = order("j2", "BUY", 0, "", "", status="CANCELLED") | {
+        "order_type": "LIMIT", "limit_price": "1.10", "total_quantity": "2", "place_time_at": "2026-12-03T15:00:00Z"}
+    cancelled.pop("filled_time_at")
+    equity = {"order_id": "j3", "symbol": "AMC", "instrument_type": "EQUITY", "status": "FILLED", "side": "SELL",
+              "order_type": "MARKET", "total_quantity": "5", "filled_quantity": "5", "filled_price": "3.10",
+              "place_time_at": "2026-12-03T15:00:00Z", "filled_time_at": "2026-12-03T15:00:01Z"}
+    no_intent = order("j4", "SELL", 1, 1.0, "2026-12-03T16:00:00Z")
+    no_intent.pop("position_intent")
+    run_at(client, [stop, cancelled, equity, no_intent], AFTER_CLOSE)
+
+    with client.db.db() as conn:
+        rows = {r["order_id"]: dict(r) for r in conn.execute("SELECT * FROM webull_orders")}
+    assert set(rows) == {"j1", "j2", "j3", "j4"}
+    s = rows["j1"]
+    assert s["order_type"] == "STOP_LOSS" and s["stop_price"] == 2.50 and s["fees"] == 0.04
+    assert s["placed_at"].startswith("2026-12-03T15:06:22") and s["filled_at"].startswith("2026-12-03T15:20:39")
+    assert s["option_type"] == "C" and s["strike"] == 685.0 and s["expiry"] == "2026-12-03"
+    c = rows["j2"]
+    assert c["status"] == "CANCELLED" and c["limit_price"] == 1.10 and c["filled_at"] is None and c["total_qty"] == 2
+    e = rows["j3"]
+    assert e["symbol"] == "AMC" and e["instrument_type"] == "EQUITY" and e["option_type"] is None
+    assert rows["j4"]["intent"] is None
+    assert '"order_id": "j1"' in s["raw"]
+
+
+def test_orders_from_export_flattens_combos(client):
+    export = [{"combo_order_id": "x", "combo_type": "NORMAL", "orders": [order("k1", "BUY", 1, 1.0, "2026-12-03T15:00:00Z")]},
+              {"combo_order_id": "y", "combo_type": "NORMAL", "orders": [order("k2", "SELL", 1, 1.1, "2026-12-03T15:05:00Z")]}]
+    assert [o["order_id"] for o in client.sync.orders_from_export(export)] == ["k1", "k2"]
