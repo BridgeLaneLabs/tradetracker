@@ -3,6 +3,7 @@
 Serves the site/ folder (the app itself), a small JSON API under /api, and /health.
 No login in the app: in UAT and production, Cloudflare Access sits in front.
 """
+import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -13,7 +14,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import db, quotes, stats, sync
+from . import bars, db, quotes, stats, sync
 
 SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 NY = ZoneInfo("America/New_York")
@@ -264,6 +265,35 @@ def get_stats(range: str = "30", frm: date | None = None, to: date | None = None
         rows = [_trade_dict(conn, r) for r in conn.execute(
             "SELECT * FROM trades WHERE day BETWEEN ? AND ? ORDER BY opened_at", (a.isoformat(), b.isoformat()))]
     return {"from": a.isoformat(), "to": b.isoformat(), **stats.summarize(rows)}
+
+
+# ---------- local-only analysis (option and SPY price bars) ----------
+# Switched on by LOCAL_ANALYSIS=1 in the .env of the copy running on Derek's PC. UAT and production
+# never set it: there the tab stays hidden and the endpoint answers 404.
+
+def _analysis_on() -> bool:
+    return os.environ.get("LOCAL_ANALYSIS", "").strip() == "1"
+
+
+@app.get("/api/config")
+def get_config() -> dict:
+    return {"analysis": _analysis_on()}
+
+
+@app.get("/api/analysis")
+def get_analysis(range: str = "30", frm: date | None = None, to: date | None = None) -> dict:
+    if not _analysis_on():
+        raise HTTPException(404, "Not found")
+    a, b = _range(range, frm, to)
+    with db.db() as conn:
+        rows = []
+        for r in conn.execute("SELECT * FROM trades WHERE day BETWEEN ? AND ? ORDER BY opened_at DESC, id DESC",
+                              (a.isoformat(), b.isoformat())).fetchall():
+            t = _trade_dict(conn, r)
+            t["prices"] = bars.trade_prices(conn, t["id"])
+            t["review"] = bars.review(t, t["prices"])
+            rows.append(t)
+    return {"from": a.isoformat(), "to": b.isoformat(), "summary": bars.summarize(rows), "trades": rows}
 
 
 # ---------- Webull sync ----------

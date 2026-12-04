@@ -115,3 +115,19 @@ button.accent { background: var(--accent); border-color: var(--accent); color: #
 .bd-bar { grid-column: 1 / -1; height: 4px; background: transparent; }
 .bar { height: 4px; border-radius: 2px; }
 .bar.win { background: var(--call); } .bar.loss { background: var(--put); }
+
+/* contract label: count and strike in call/put colour, × bright */
+.ct.C { color: var(--call); } .ct.P { color: var(--put); }
+.contract .x { color: #fff; font-weight: 800; }
+
+/* analysis (local only) */
+.tabs.five { grid-template-columns: repeat(5, 1fr); }
+.an-note { margin-top: 10px; }
+.an-mini { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.an-held { margin: 2px 0 10px; }
+.an-ladder { margin-bottom: 10px; }
+.an-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em 4em 4.5em; gap: 8px; font-size: 14px; padding: 4px 0;
+  border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.an-row span:not(:first-child) { text-align: right; white-space: nowrap; }
+.an-head { color: var(--muted); font-size: 12px; border-top: 0; }
+.an-now { font-weight: 600; }

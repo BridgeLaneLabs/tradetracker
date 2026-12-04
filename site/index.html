@@ -92,6 +92,17 @@
     </div>
     <div id="st-body"></div>
   </section>
+
+  <!-- ANALYSIS: local only (LOCAL_ANALYSIS=1). Option and SPY prices around every trade. -->
+  <section id="tab-analysis" class="tab">
+    <div class="row between wrap">
+      <select id="an-range" class="range"></select>
+      <div id="an-custom" class="row custom" hidden>
+        <input type="date" id="an-from"> <span class="muted">to</span> <input type="date" id="an-to">
+      </div>
+    </div>
+    <div id="an-body"></div>
+  </section>
 </main>
 
 <nav class="tabs">
@@ -99,6 +110,7 @@
   <button data-tab="trade" class="on">Trade</button>
   <button data-tab="tickets">Tickets<span id="tab-badge" class="badge" hidden></span></button>
   <button data-tab="stats">Stats</button>
+  <button data-tab="analysis" hidden>Analysis</button>
 </nav>
 
 <div id="toast" class="toast"></div>
@@ -109,5 +121,6 @@
 
 <script src="app.js"></script>
 <script src="tickets.js"></script>
+<script src="analysis.js"></script>
 </body>
 </html>
