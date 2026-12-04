@@ -7,7 +7,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 | Item | State |
 |---|---|
-| Local run | Works: Morning, Trade, Tickets, Stats tabs; SQLite |
+| Local run | Works: Morning, Trade, Tickets, Stats tabs; SQLite. Local DB loaded from `exports/webull_orders_2026.json` with `scripts/import_webull_json.py` (500 trades, Jun 9 – Dec 2 2026). |
+| Data (branch `feat/expiry-and-raw-orders`) | Every Webull order kept in `webull_orders` (cancelled, QQQ, stock sells included, untouched). Positions with no exit are closed at $0 at 4 PM ET on expiry (39 trades / 46 contracts in 2026). |
 | GitHub repo + CI | |
 | UAT (`uat-tradetracker.bridgelanelabs.com`) | Live since 2026-12-03 on bll-prod-01 (`/opt/bll/tradetracker-uat`), tunnel `uat-tradetracker`, covered by Access app "uat". Image is public on GHCR. |
 | Production | Tunnel: · Route: · On prod server: |
@@ -15,6 +16,7 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Next steps (in order)
 
+1. Spot price of the underlying (SPY, QQQ) and of SPY at every placed/filled time in `webull_orders`; also tells whether each expired contract finished in the money.
 1. Option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
 2. Remove `name: tradetracker` from compose.prod.yaml before prod exists on the same server (UAT and prod would collide). Changing it renames the data volume, so copy the data over when doing it.
 3. Backups of `/data/tradetracker.db`.

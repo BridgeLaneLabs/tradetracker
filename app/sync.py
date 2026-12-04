@@ -18,6 +18,7 @@ from . import db
 
 NY = ZoneInfo("America/New_York")
 MATCH_WINDOW_MIN = 90          # a logged entry this close to the first fill counts as the same trade
+EXPIRED_NOTE = "Expired with no exit; closed at $0 (check Webull in case it was exercised)."
 
 _lock = threading.Lock()
 _state = {"running": False, "message": "", "run_id": None}
@@ -164,9 +165,58 @@ def parse_order(o: dict) -> dict | None:
     }
 
 
+def raw_row(o: dict) -> dict:
+    """Any Webull order -> a webull_orders row. Keeps whatever is there; missing fields stay NULL."""
+    leg = (o.get("legs") or [{}])[0]
+    right = (leg.get("option_type") or "")[:1].upper() or None
+    return {
+        "order_id": str(o.get("order_id") or o.get("client_order_id")),
+        "client_order_id": o.get("client_order_id"),
+        "symbol": (leg.get("symbol") or o.get("symbol") or "").upper() or None,
+        "instrument_type": o.get("instrument_type"),
+        "option_type": right if right in ("C", "P") else None,
+        "strike": _num(leg.get("strike_price")),
+        "expiry": leg.get("option_expire_date"),
+        "side": o.get("side"),
+        "intent": o.get("position_intent"),
+        "status": o.get("status"),
+        "order_type": o.get("order_type"),
+        "time_in_force": o.get("time_in_force"),
+        "total_qty": _int(o.get("total_quantity")),
+        "filled_qty": _int(o.get("filled_quantity")),
+        "filled_price": _num(o.get("filled_price")),
+        "limit_price": _num(o.get("limit_price")),
+        "stop_price": _num(o.get("stop_price")),
+        "trailing_type": o.get("trailing_type"),
+        "trailing_step": _num(o.get("trailing_stop_step")),
+        "fees": round(sum(_num(f.get("actual_value")) or 0 for f in o.get("fees") or []), 4) if o.get("fees") else None,
+        "placed_at": _iso_utc(o["place_time_at"]) if o.get("place_time_at") else None,
+        "filled_at": _iso_utc(o["filled_time_at"]) if o.get("filled_time_at") else None,
+        "raw": json.dumps(o),
+    }
+
+
+_RAW_COLS = ["order_id", "client_order_id", "symbol", "instrument_type", "option_type", "strike", "expiry", "side",
+             "intent", "status", "order_type", "time_in_force", "total_qty", "filled_qty", "filled_price", "limit_price",
+             "stop_price", "trailing_type", "trailing_step", "fees", "placed_at", "filled_at", "raw"]
+_RAW_SQL = (f"INSERT INTO webull_orders({','.join(_RAW_COLS)}) VALUES ({','.join(':' + c for c in _RAW_COLS)}) "
+            f"ON CONFLICT(order_id) DO UPDATE SET {','.join(f'{c}=excluded.{c}' for c in _RAW_COLS if c != 'order_id')}")
+
+
+def orders_from_export(data) -> list[dict]:
+    """The export file (a list of combo orders, each with "orders") -> a flat list of orders, like fetch_orders."""
+    out = []
+    for g in data if isinstance(data, list) else data.get("data", []):
+        out.extend(g.get("orders", [g]))
+    return out
+
+
 def store_orders(conn, orders: list[dict]) -> int:
+    """Keep every order raw; put the filled option orders into broker_orders for grouping. Returns that count."""
     n = 0
     for o in orders:
+        if o.get("order_id") or o.get("client_order_id"):
+            conn.execute(_RAW_SQL, raw_row(o))
         row = parse_order(o)
         if not row:
             continue
@@ -203,8 +253,13 @@ def group_positions(fills: list[dict]) -> list[dict]:
     return groups
 
 
-def rebuild(conn, days: list[str]) -> dict:
-    """Group broker fills on these market days into trades and attach them to the journal."""
+def rebuild(conn, days: list[str], now: datetime | None = None) -> dict:
+    """Group broker fills on these market days into trades and attach them to the journal.
+
+    A position still open after its contract expired gets a $0 SELL leg at 4 PM ET on the expiry day
+    (source 'expired'): Webull sends no order when an option expires, so without it the loss never closes.
+    """
+    now = now or datetime.now(timezone.utc)
     lo, hi = _utc_bounds(days[0], days[-1])
     contracts = conn.execute(
         "SELECT DISTINCT underlying, right, strike, expiry FROM broker_orders WHERE filled_at >= ? AND filled_at < ?",
@@ -238,10 +293,16 @@ def rebuild(conn, days: list[str]) -> dict:
             conn.execute("DELETE FROM legs WHERE trade_id = ?", (tid,))
             conn.executemany("INSERT INTO legs(trade_id, action, qty, price, at, source) VALUES (?,?,?,?,?, 'webull')",
                              [(tid, f["side"], f["qty"], f["price"], f["filled_at"]) for f in g["fills"]])
-            closed = g["open_qty"] <= 0
+            closed_at = g["fills"][-1]["filled_at"] if g["open_qty"] <= 0 else None
+            expires = _expiry_close(first["expiry"])
+            if g["open_qty"] > 0 and now >= _dt(expires):
+                conn.execute("INSERT INTO legs(trade_id, action, qty, price, at, source) VALUES (?, 'SELL', ?, 0, ?, 'expired')",
+                             (tid, g["open_qty"], expires))
+                conn.execute("UPDATE trades SET note = COALESCE(note || ' ', '') || ? WHERE id=? AND COALESCE(note, '') NOT LIKE ?",
+                             (EXPIRED_NOTE, tid, f"%{EXPIRED_NOTE}%"))
+                closed_at = expires
             conn.execute("UPDATE trades SET opened_at=?, status=?, closed_at=?, broker_checked=1 WHERE id=?",
-                         (first["filled_at"], "closed" if closed else "open",
-                          g["fills"][-1]["filled_at"] if closed else None, tid))
+                         (first["filled_at"], "closed" if closed_at else "open", closed_at, tid))
     conn.execute(f"UPDATE trades SET broker_checked=1 WHERE day IN ({','.join('?' * len(days))})", days)
     return {"created": created, "matched": matched}
 
@@ -276,6 +337,24 @@ def _dt(s: str) -> datetime:
 
 def _iso_utc(s: str) -> str:
     return _dt(s).astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _expiry_close(expiry: str) -> str:
+    """4 PM New York on the expiry date, as ISO UTC."""
+    t = datetime.fromisoformat(expiry).replace(hour=16, tzinfo=NY)
+    return t.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _num(v) -> float | None:
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _int(v) -> int | None:
+    n = _num(v)
+    return int(n) if n is not None else None
 
 
 def _ny_day(iso: str) -> str:
