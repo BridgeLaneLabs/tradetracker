@@ -25,7 +25,9 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Waiting on Derek
 
-- 2026-12-03: approve committing `feat/price-bars` (uncommitted, 44 tests green): Analysis tab (local only), Alpaca bars, call/put colours on Tickets and Analysis, UAT pull, VS Code tasks "Data: pull from phone (UAT)" and "Data: import Webull export". PR to stack on #6. PRs #2, #3, #6 are open and need merging in order.
+- Review and merge the `feat/price-bars` PR (Analysis tab, Alpaca bars, call/put colours, UAT pull, VS Code "Data:" tasks). PRs #2, #3, #5, #6 are merged.
+- UAT (the phone) still runs the #1 image on purpose; it doesn't update itself. Decide when it should get the newer image (it would bring Tickets/Stats and a Get trades button to the phone).
+- "Get trades" can't work on the PC (Webull only answers whitelisted server IPs; locally it also hit a log-file permission error). Consider hiding it on the local copy.
 - A fresh Webull export covering 2026-12-03, so the 4 trades logged on the phone that day match their fills.
 
 - Add `WEBULL_APP_KEY` / `WEBULL_APP_SECRET` to `/opt/bll/tradetracker-uat/.env` so the Get trades button works; approve the Webull prompt on the first sync.
