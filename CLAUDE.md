@@ -14,6 +14,7 @@ Read `README.md` for what it is, `docs/WORKFLOW.md` for how every Bridge Lane La
 ## Run and check
 - Local: `docker compose up --build -d` → http://localhost:8105 , `/health` → `{"status":"ok"}`
 - Review link: VS Code task **Review: start session** (or `review.ps1` / `review.sh`)
+- Tests: `pip install -r requirements-dev.txt` once, then `python -m pytest` (what and why: `docs/CI.md`). Add or update a test with each change.
 - A change is "done" only when it runs from a fresh clone and CI is green.
 
 ## Rules

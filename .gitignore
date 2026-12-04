@@ -9,3 +9,6 @@ __pycache__/
 # local only
 archive/
 _to_delete/
+
+# Test runs
+.pytest_cache/
