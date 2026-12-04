@@ -3,6 +3,7 @@
 Serves the site/ folder (the app itself), a small JSON API under /api, and /health.
 No login in the app: in UAT and production, Cloudflare Access sits in front.
 """
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -18,12 +19,13 @@ SITE_DIR = Path(__file__).resolve().parent.parent / "site"
 NY = ZoneInfo("America/New_York")
 FEELINGS = ["Calm", "Confident", "Patient", "FOMO", "Anxious", "Greedy", "Revenge", "Bored", "Tilted"]
 
-app = FastAPI(title="Trade Tracker", docs_url=None, redoc_url=None, openapi_url=None)
-
-
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_app):
     db.init()
+    yield
+
+
+app = FastAPI(title="Trade Tracker", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
 def now_utc() -> str:

@@ -27,6 +27,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Decisions made (don't re-open)
 
+- Test first: every behaviour change starts with a test in `tests/`; CI runs pytest on every PR and blocks publish if red (rule in CLAUDE.md).
+
 - Tracking only; the app never places orders.
 - In-session entry is minimal: call/put, strike from a grid of 10 above and below SPY, contracts, optional feeling and setup. Premarket read and plan are a once-a-day Morning screen. Reflection happens in the evening Review.
 - A trade = one contract from first buy until flat; adds are pyramid legs. Prices are optional when logging; the sync fills them in.
