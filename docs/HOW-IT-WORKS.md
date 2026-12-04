@@ -66,3 +66,5 @@ All commands run on the server: `ssh bll-prod-01`, then `cd /opt/bll/tradetracke
 ## How a change ships
 
 Branch → pull request → CI (tests + Docker build) → **you merge** → image tagged `uat` → server pulls it within a minute. Production only gets an image you've used in UAT, through **Promote to production**.
+
+In GitHub's **Actions** tab the CI run is called **Test, build & ship to UAT**. If a merge didn't start one by itself (UAT didn't update), open it, click **Run workflow** and choose `main`.

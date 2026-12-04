@@ -6,12 +6,15 @@
 #   ghcr.io/<org>/<repo>:sha-<commit>   (permanent; this is what gets promoted)
 #   ghcr.io/<org>/<repo>:uat            (the test server pulls this one)
 # Built for amd64 (PCs) and arm64 (the Oracle servers).
-name: CI
+name: "Test, build & ship to UAT"
 
 on:
   pull_request:
   push:
     branches: [main]
+  # Manual "Run workflow" button (Actions tab -> "Test, build & ship to UAT"). Run it on main to rebuild
+  # the UAT image when a merge didn't start CI by itself.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -68,7 +71,7 @@ jobs:
 
   publish:
     needs: [tests, build-and-check]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
