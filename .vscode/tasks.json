@@ -19,6 +19,23 @@
       "problemMatcher": []
     },
     {
+      "label": "Data: pull from phone (UAT)",
+      "detail": "Copy what you logged on the phone down to this PC (read-only on the server), then fetch new price bars",
+      "type": "shell",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}\\scripts\\pull_uat.ps1"],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Data: import Webull export",
+      "detail": "Load an export from the exports folder into the local database, then fetch new price bars",
+      "type": "shell",
+      "command": "docker compose run --rm -v ./scripts:/srv/scripts:ro -v ./exports:/exports:ro web sh -c 'python scripts/import_webull_json.py /exports/${input:exportFile} && python scripts/fetch_bars.py'",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
       "label": "Review: start session",
       "detail": "Live edits + a shareable link (copied to clipboard on Windows)",
       "type": "shell",
@@ -95,6 +112,12 @@
     }
   ],
   "inputs": [
+    {
+      "id": "exportFile",
+      "type": "promptString",
+      "description": "Export file in the exports folder",
+      "default": "webull_orders_2026.json"
+    },
     {
       "id": "sha",
       "type": "promptString",
