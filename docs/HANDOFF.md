@@ -7,23 +7,22 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 | Item | State |
 |---|---|
-| Local run | Skeleton app works (Trade, Morning, Review screens; SQLite) |
+| Local run | Works: Morning, Trade, Tickets, Stats tabs; SQLite |
 | GitHub repo + CI | |
-| UAT (`uat-tradetracker.bridgelanelabs.com`) | Tunnel: · Access login: · On test server: |
+| UAT (`uat-tradetracker.bridgelanelabs.com`) | Live since 2026-12-03 on bll-prod-01 (`/opt/bll/tradetracker-uat`), tunnel `uat-tradetracker`, covered by Access app "uat". Image is public on GHCR. |
 | Production | Tunnel: · Route: · On prod server: |
 | Alerts | |
 
 ## Next steps (in order)
 
-1. Push the skeleton as the first PR, CI green, merge, set up UAT tunnel + Access login.
-2. After-close sync: pull Webull fills (`/trading/orders/historical-orders/list`), group into trades (first buy to flat, pyramid adds folded in), match to logged trades, add unlogged ones as `source='webull'` to answer for.
-3. Option price history per trade (1-min bars): fill price, low/high while held, price 15 and 30 min after exit, minutes before/after entry. Webull bars need a paid data subscription that isn't released yet; Alpaca option bars are the fallback.
-4. Stats page: early vs late exits and entries, P&L by setup and by feeling.
+1. Option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
+2. Remove `name: tradetracker` from compose.prod.yaml before prod exists on the same server (UAT and prod would collide). Changing it renames the data volume, so copy the data over when doing it.
+3. Backups of `/data/tradetracker.db`.
+4. Production: tunnel + `/opt/bll/tradetracker`, then Promote to production.
 
 ## Waiting on Derek
 
-- Create the BridgeLaneLabs/tradetracker repo (private) and give the Claude app access.
-- Put `WEBULL_APP_KEY` / `WEBULL_APP_SECRET` in the local `.env` (done locally 2026-12-03) and later on the server.
+- Add `WEBULL_APP_KEY` / `WEBULL_APP_SECRET` to `/opt/bll/tradetracker-uat/.env` so the Get trades button works; approve the Webull prompt on the first sync.
 - Define "cushion" for the loss analysis.
 
 ## Decisions made (don't re-open)
@@ -33,6 +32,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 - A trade = one contract from first buy until flat; adds are pyramid legs. Prices are optional when logging; the sync fills them in.
 - No login in the app; Cloudflare Access protects UAT and production. Don't use the public Review quick-tunnel link with real data.
 - SQLite on a Docker volume (`/data`); needs a backup before real use.
+- Webull only answers from the whitelisted server IPs, so all Webull calls run on the server (the in-app sync, or `scripts/export_webull_orders.py` copied there).
+- Sync groups fills per contract from first buy while flat until flat again. A logged trade matches a Webull position with the same contract and day whose first fill is within 90 minutes of the logged entry; Webull's legs (real times and prices) then replace the hand-logged legs, keeping setup, feelings and notes. Unmatched Webull positions become "not logged" tickets.
 
 ## Ideas / parked
 

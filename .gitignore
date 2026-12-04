@@ -9,3 +9,8 @@ __pycache__/
 # local only
 archive/
 _to_delete/
+
+# personal trade data and Webull login token
+exports/
+.webull/
+conf/
