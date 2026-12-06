@@ -7,7 +7,7 @@
       "label": "Local: start",
       "detail": "Build and run on this PC (address printed at the end)",
       "type": "shell",
-      "command": "docker compose up --build -d; docker compose port web 8000",
+      "command": "docker compose up --build -d; echo http://tradetracker.bridgelanelabs.localhost",
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
     },

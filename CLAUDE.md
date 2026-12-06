@@ -30,7 +30,7 @@ If a change truly can't be tested (pure styling), say so in the PR.
 
 ## Run and check
 - Tests: `pip install -r requirements-dev.txt`, then `python -m pytest -q` (fast, no Docker needed)
-- Local: `docker compose up --build -d` → http://localhost:8105 , `/health` → `{"status":"ok"}`
+- Local: `docker compose up --build -d` → http://tradetracker.bridgelanelabs.localhost , (needs the shared dev proxy in `D:\dev\dev-proxy` running) `/health` → `{"status":"ok"}`
 - Review link: VS Code task **Review: start session** (or `review.ps1` / `review.sh`)
 - A change is "done" only when it runs from a fresh clone and CI is green.
 

@@ -1,12 +1,16 @@
-# Local run:  docker compose up --build -d   ->  http://localhost:8105
+# Local run:  docker compose up --build -d   ->  http://tradetracker.bridgelanelabs.localhost
+# Needs the shared dev proxy running first (D:\dev\dev-proxy).
 name: tradetracker
 
 services:
   web:
     build: .
     image: tradetracker:local
-    ports:
-      - "127.0.0.1:8105:8000"   # local only; each project gets its own port (see docs/WORKFLOW.md)
+    # No ports on the machine: the shared nginx-proxy routes by hostname.
+    networks: [default, dev-proxy]
+    environment:
+      VIRTUAL_HOST: tradetracker.bridgelanelabs.localhost   # local address (prod address, .localhost ending)
+      VIRTUAL_PORT: "8000"   # port inside the container
     env_file:
       - path: .env
         required: false
@@ -16,3 +20,7 @@ services:
 
 volumes:
   data:
+
+networks:
+  dev-proxy:
+    external: true   # created by D:\dev\dev-proxy

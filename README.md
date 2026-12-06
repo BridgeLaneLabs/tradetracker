@@ -12,7 +12,7 @@ Needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 docker compose up --build -d
 ```
 
-Open **http://localhost:8105**. Health check: `/health` → `{"status":"ok"}`. Stop: `docker compose down`.
+Open **http://tradetracker.bridgelanelabs.localhost** (through the shared dev proxy, `D:\dev\dev-proxy`). Health check: `/health` → `{"status":"ok"}`. Stop: `docker compose down`.
 
 In VS Code, everything is under **Ctrl+Shift+P → Tasks: Run Task** (Local, Review, Ship, UAT, Prod).
 

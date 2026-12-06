@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 DC="docker compose -f compose.yaml -f compose.review.yaml"
 ACTION="${1:-start}"
-local_url() { echo "http://$(docker compose port web 8000 2>/dev/null || echo 'localhost:?')"; }
+local_url() { echo "http://tradetracker.bridgelanelabs.localhost"; }
 
 if [ "$ACTION" = "stop" ]; then
   docker compose -f compose.yaml up -d --remove-orphans

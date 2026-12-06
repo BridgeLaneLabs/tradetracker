@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $files = @('-f', 'compose.yaml', '-f', 'compose.review.yaml')
 
-function Get-LocalUrl { $p = docker compose port web 8000 2>$null; if ($p) { "http://$p" } else { 'http://localhost (not running)' } }
+function Get-LocalUrl { 'http://tradetracker.bridgelanelabs.localhost' }
 function Get-ReviewLink {
   $logs = docker compose @files logs tunnel 2>&1 | Out-String
   $found = [regex]::Matches($logs, 'https://[a-z0-9-]+\.trycloudflare\.com')

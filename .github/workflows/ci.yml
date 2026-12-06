@@ -42,7 +42,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build and start (same as local)
-        run: docker compose up --build -d
+        run: |
+          docker network create dev-proxy   # locally this comes from D:\dev\dev-proxy
+          docker compose up --build -d
 
       - name: Wait until healthy
         run: |
@@ -56,10 +58,11 @@ jobs:
 
       - name: Check the page and /health
         run: |
-          BASE="http://$(docker compose port web 8000)"
-          curl -fsS "$BASE/health" | tee /dev/stderr | grep -q '"ok"'
-          curl -fsS "$BASE/" | grep -q 'Bridge Lane Labs'
-          echo "Up at $BASE"
+          # No published port (the local proxy routes by hostname), so check from inside the container.
+          get() { docker compose exec -T web python -c "import urllib.request,sys; sys.stdout.write(urllib.request.urlopen('http://127.0.0.1:8000$1').read().decode())"; }
+          get /health | tee /dev/stderr | grep -q '"ok"'
+          get / | grep -q 'Bridge Lane Labs'
+          echo "Up and healthy"
 
       - name: Show logs if something failed
         if: failure()
