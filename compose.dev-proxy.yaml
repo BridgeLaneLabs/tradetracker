@@ -1,0 +1,17 @@
+# Opt-in: also open the app by name through the shared dev proxy (D:\dev\dev-proxy):
+#   http://tradetracker.bridgelanelabs.localhost   (the port from compose.yaml keeps working too)
+# Turn it on for this PC with one line in .env (init.ps1 offers to add it):
+#   COMPOSE_FILE=compose.yaml;compose.dev-proxy.yaml        (Mac/Linux: use : instead of ;)
+# Then plain `docker compose up --build -d` uses both files. Start the dev proxy first: it creates
+# the dev-proxy network this file joins. People without our dev proxy just skip this file.
+
+services:
+  web:
+    networks: [default, dev-proxy]
+    environment:
+      VIRTUAL_HOST: tradetracker.bridgelanelabs.localhost   # prod address with .localhost in place of the ending
+      VIRTUAL_PORT: "8000"                                      # port inside the container
+
+networks:
+  dev-proxy:
+    external: true   # created by D:\dev\dev-proxy
