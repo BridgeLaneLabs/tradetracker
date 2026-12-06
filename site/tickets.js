@@ -162,7 +162,8 @@ async function renderStats() {
   }
   box.append(el("div", { class: "card" }, kpi, curve(d.daily)));
   const sections = [["setup", "By setup"], ["feeling", "By feeling at entry"], ["exit_feeling", "By feeling at exit"], ["hour", "By time of entry"],
-    ["hold", "By hold time"], ["size", "By contracts"], ["pyramid", "Pyramiding"], ["right", "Calls vs puts"], ["weekday", "By weekday"], ["logged", "Logged live vs not"]];
+    ["hold", "By hold time"], ["size", "By contracts"], ["pyramid", "Pyramiding"], ["right", "Calls vs puts"], ["weekday", "By weekday"], ["logged", "Logged live vs not"],
+    ["dte", "By days to expiry"], ["exit", "Sold vs rode to expiry"], ["nth", "Trade number of the day"], ["after", "After a win or a loss"], ["underlying", "By ticker"]];
   for (const [k, title] of sections) if (d[k]?.length) box.append(breakdown(title, d[k]));
   box.append(el("div", { class: "card muted small-text" }, "Coming with option price history: how far each trade went for and against you while held, the price 15 and 30 minutes after you sold, and how often you exit early or late."));
 }

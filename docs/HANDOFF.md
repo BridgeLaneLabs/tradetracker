@@ -16,6 +16,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Next steps (in order)
 
+0. Stats tab: five breakdowns that need no typing (days to expiry, sold vs rode to expiry, trade number of the day, after a win or a loss, ticker), branch `feat/no-typing-breakdowns`. Plan for filling the rest: `docs/WHAT-WORKS.md`.
+
 1. Spot price of the underlying (SPY, QQQ) and of SPY at every placed/filled time in `webull_orders`; also tells whether each expired contract finished in the money.
 1. Option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
 2. Remove `name: tradetracker` from compose.prod.yaml before prod exists on the same server (UAT and prod would collide). Changing it renames the data volume, so copy the data over when doing it.
@@ -23,6 +25,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 4. Production: tunnel + `/opt/bll/tradetracker`, then Promote to production.
 
 ## Waiting on Derek
+
+- Questions in `docs/WHAT-WORKS.md`'s PR: which setups he really trades, whether to add "followed my plan?" and "exit reason" to the review, how far back to tag setups.
 
 - Add `WEBULL_APP_KEY` / `WEBULL_APP_SECRET` to `/opt/bll/tradetracker-uat/.env` so the Get trades button works; approve the Webull prompt on the first sync.
 - Define "cushion" for the loss analysis.
