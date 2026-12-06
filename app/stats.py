@@ -63,6 +63,15 @@ def summarize(trades: list[dict]) -> dict:
     by("right", lambda t: "Calls" if t["right"] == "C" else "Puts", ["Calls", "Puts"])
     by("logged", lambda t: "Logged live" if t["source"] != "webull" else "Not logged", ["Logged live", "Not logged"])
 
+    # Breakdowns that need no typing: they work on the whole Webull backfill.
+    by("underlying", lambda t: t.get("underlying") or "SPY")
+    by("dte", _dte_bucket, ["0DTE", "1DTE", "2–5 DTE", "6+ DTE", "Unknown"])
+    by("exit", lambda t: "Rode to expiry" if any(l.get("source") == "expired" for l in t.get("legs") or []) else "Sold",
+       ["Sold", "Rode to expiry"])
+    nth, after = _day_order(done)
+    by("nth", lambda t: nth[id(t)], ["1st", "2nd", "3rd", "4th +"])
+    by("after", lambda t: after[id(t)], ["First of the day", "After a win", "After a loss"])
+
     # Daily P&L curve
     daily = defaultdict(float)
     for t in done:
@@ -92,6 +101,28 @@ def _bucket(ts: list[dict]) -> dict:
 
 def _dt(s: str) -> datetime:
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def _dte_bucket(t: dict) -> str:
+    """Calendar days from the trade's day to the contract's expiry."""
+    if not t.get("expiry") or not t.get("day"):
+        return "Unknown"
+    n = (datetime.fromisoformat(t["expiry"]).date() - datetime.fromisoformat(t["day"]).date()).days
+    return "0DTE" if n <= 0 else "1DTE" if n == 1 else "2–5 DTE" if n <= 5 else "6+ DTE"
+
+
+def _day_order(ts: list[dict]) -> tuple[dict, dict]:
+    """For each trade: its number within the day, and whether the trade before it that day won or lost."""
+    by_day = defaultdict(list)
+    for t in ts:
+        by_day[t["day"]].append(t)
+    nth, after = {}, {}
+    for day in by_day.values():
+        day.sort(key=lambda t: t["opened_at"])
+        for i, t in enumerate(day):
+            nth[id(t)] = ("1st", "2nd", "3rd")[i] if i < 3 else "4th +"
+            after[id(t)] = "First of the day" if i == 0 else "After a win" if day[i - 1]["pnl"] > 0 else "After a loss"
+    return nth, after
 
 
 def _hour_bucket(iso: str) -> str:
