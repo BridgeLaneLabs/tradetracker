@@ -273,8 +273,15 @@ def rebuild(conn, days: list[str], now: datetime | None = None) -> dict:
             first = g["fills"][0]
             if not (lo <= first["filled_at"] < hi):
                 continue
-            existing = conn.execute("SELECT id FROM trades WHERE broker_key = ?", (g["key"],)).fetchone()
-            if existing:
+            existing = conn.execute("SELECT id, source FROM trades WHERE broker_key = ?", (g["key"],)).fetchone()
+            logged = _find_logged(conn, first) if existing and existing["source"] == "webull" else None
+            if logged:
+                # The position came in as "not logged", and now the logged entry has arrived (e.g. pulled
+                # from the phone). The logged trade takes it over; answers given on the placeholder are kept.
+                _take_over(conn, existing["id"], logged, g["key"])
+                matched += 1
+                tid = logged
+            elif existing:
                 tid = existing["id"]
             else:
                 tid = _find_logged(conn, first)
@@ -305,6 +312,17 @@ def rebuild(conn, days: list[str], now: datetime | None = None) -> dict:
                          (first["filled_at"], "closed" if closed_at else "open", closed_at, tid))
     conn.execute(f"UPDATE trades SET broker_checked=1 WHERE day IN ({','.join('?' * len(days))})", days)
     return {"created": created, "matched": matched}
+
+
+JOURNAL_FIELDS = ("setup", "feeling_entry", "feeling_exit", "note", "went_right", "went_wrong")
+
+
+def _take_over(conn, placeholder: int, logged: int, key: str) -> None:
+    old = conn.execute("SELECT * FROM trades WHERE id = ?", (placeholder,)).fetchone()
+    conn.execute("DELETE FROM trades WHERE id = ?", (placeholder,))
+    sets = ", ".join(f"{f} = COALESCE(NULLIF({f}, ''), ?)" for f in JOURNAL_FIELDS)
+    conn.execute(f"UPDATE trades SET broker_key = ?, {sets} WHERE id = ?",
+                 (key, *[old[f] for f in JOURNAL_FIELDS], logged))
 
 
 def _find_logged(conn, first: dict) -> int | None:

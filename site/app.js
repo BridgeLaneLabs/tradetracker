@@ -36,6 +36,12 @@ function addTradingDays(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 const fmtStrike = (s) => (Number.isInteger(s) ? s : s.toFixed(1));
+// "3 × 746C": count and strike in the call/put colour, the × bright, so calls and puts read at a glance.
+function contractLabel(qty, strike, right, prefix = "") {
+  return el("span", { class: "contract" },
+    el("span", { class: "ct " + right }, String(qty)), el("span", { class: "x" }, " × "),
+    el("span", { class: "ct " + right }, `${prefix}${fmtStrike(strike)}${right}`));
+}
 const timeNY = (iso) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
 function segment(sel, onPick) {
   $(sel).addEventListener("click", (e) => {
@@ -171,6 +177,7 @@ function showTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   if (name === "tickets") renderTickets();
   if (name === "stats") renderStats();
+  if (name === "analysis" && typeof renderAnalysis === "function") renderAnalysis();
   store("tab", name);
 }
 

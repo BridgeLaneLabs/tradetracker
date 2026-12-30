@@ -16,18 +16,26 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Next steps (in order)
 
-1. Spot price of the underlying (SPY, QQQ) and of SPY at every placed/filled time in `webull_orders`; also tells whether each expired contract finished in the money.
-1. Option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
+1. Local Analysis tab (branch `feat/price-bars`): 1-minute option + SPY bars from Alpaca (free plan) for all 500 trades, stored in `bars` on the PC only. Shows high/low while held and prices 30/15 min before and after entry and exit. Switched on by `LOCAL_ANALYSIS=1` in the PC's `.env`; UAT/prod never set it (tab hidden, endpoint 404). Refresh: import the newest export, then `scripts/fetch_bars.py`.
+1. Next on the data: SPY at every placed time in `webull_orders` (e.g. where SPY was when a stop was set); whether each expired contract finished in the money; breakdowns (chased vs not, by time of day) on the Analysis tab.
+1. Done above (Alpaca, not Webull): option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
 2. Remove `name: tradetracker` from compose.prod.yaml before prod exists on the same server (UAT and prod would collide). Changing it renames the data volume, so copy the data over when doing it.
 3. Backups of `/data/tradetracker.db`.
 4. Production: tunnel + `/opt/bll/tradetracker`, then Promote to production.
 
 ## Waiting on Derek
 
+- Review and merge the `feat/price-bars` PR (Analysis tab, Alpaca bars, call/put colours, UAT pull, VS Code "Data:" tasks). PRs #2, #3, #5, #6 are merged.
+- UAT (the phone) still runs the #1 image on purpose; it doesn't update itself. Decide when it should get the newer image (it would bring Tickets/Stats and a Get trades button to the phone).
+- "Get trades" can't work on the PC (Webull only answers whitelisted server IPs; locally it also hit a log-file permission error). Consider hiding it on the local copy.
+- A fresh Webull export covering 2026-12-03, so the 4 trades logged on the phone that day match their fills.
+
 - Add `WEBULL_APP_KEY` / `WEBULL_APP_SECRET` to `/opt/bll/tradetracker-uat/.env` so the Get trades button works; approve the Webull prompt on the first sync.
 - Define "cushion" for the loss analysis.
 
 ## Decisions made (don't re-open)
+
+- Phone/UAT is only the mobile tool for capturing trades as they happen (morning plan, entries, setup, feelings, notes). It keeps doing what it does; don't add Webull syncing or trade data there. Webull orders, price bars, Alpaca keys and analysis stay on Derek's PC: less cloud storage, nothing there worth hacking. `scripts/pull_uat.ps1` copies the phone entries down (read-only on the server, one way, never up), backs up the local DB first, matches them to local Webull fills and fetches new bars.
 
 - Test first: every behaviour change starts with a test in `tests/`; CI runs pytest on every PR and blocks publish if red (rule in CLAUDE.md).
 
