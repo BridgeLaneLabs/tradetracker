@@ -107,6 +107,24 @@ CREATE TABLE IF NOT EXISTS webull_orders (
 );
 CREATE INDEX IF NOT EXISTS webull_orders_placed ON webull_orders(placed_at);
 
+-- 1-minute bars from Alpaca: options by OCC name (SPY260609C00746000) and stocks/ETFs by ticker (SPY).
+CREATE TABLE IF NOT EXISTS bars (
+  symbol  TEXT NOT NULL,
+  t       TEXT NOT NULL,                 -- bar start, ISO UTC
+  o REAL, h REAL, l REAL, c REAL,
+  v INTEGER, n INTEGER, vw REAL,
+  PRIMARY KEY (symbol, t)
+);
+
+-- What has been fetched (one row per symbol and market day, even if Alpaca had no bars).
+CREATE TABLE IF NOT EXISTS bar_fetches (
+  symbol     TEXT NOT NULL,
+  day        TEXT NOT NULL,              -- YYYY-MM-DD, New York
+  bars       INTEGER NOT NULL,
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (symbol, day)
+);
+
 CREATE TABLE IF NOT EXISTS sync_runs (
   id          INTEGER PRIMARY KEY,
   started_at  TEXT NOT NULL,
@@ -153,6 +171,7 @@ MIGRATIONS = {
     "trades": {
         "broker_key": "TEXT",          # order_id of the first broker fill; set once matched/imported
         "broker_checked": "INTEGER NOT NULL DEFAULT 0",  # 1 once a sync covered this trade's day
+        "uat_id": "INTEGER",           # id of the trade on UAT (the phone), for trades pulled down by pull_uat
     },
 }
 
@@ -166,6 +185,7 @@ def init() -> None:
                 if col not in have:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS trades_broker_key ON trades(broker_key) WHERE broker_key IS NOT NULL")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS trades_uat_id ON trades(uat_id) WHERE uat_id IS NOT NULL")
         if conn.execute("SELECT COUNT(*) FROM setups").fetchone()[0] == 0:
             conn.executemany(
                 "INSERT INTO setups(name, sort) VALUES (?, ?)",

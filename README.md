@@ -4,6 +4,17 @@ A fast phone journal for Derek's SPY option trades: log an entry in about five t
 
 **Production:** https://tradetracker.bridgelanelabs.com · **UAT:** https://uat-tradetracker.bridgelanelabs.com (login required)
 
+## Status
+
+**What works today**
+- Morning, Trade, Tickets and Stats tabs on SQLite.
+- Importing Webull order history from a JSON export (`scripts/import_webull_json.py`).
+- UAT at `uat-tradetracker.bridgelanelabs.com`, behind a login.
+
+**Planned**
+- The after-close Webull sync that matches real fills to logged trades and flags unlogged ones.
+- Production.
+
 ## Run it locally
 
 Needs only [Docker Desktop](https://www.docker.com/products/docker-desktop/).

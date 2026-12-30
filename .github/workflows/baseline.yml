@@ -1,0 +1,16 @@
+# Baseline check: is this a properly started Bridge Lane Labs project that follows the shared rules?
+# The recipe lives once in BridgeLaneLabs/.github (pinned @v1). Run it on your PC:
+#   python D:\dev\.github\scripts\baseline_check.py
+name: Baseline check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    uses: BridgeLaneLabs/.github/.github/workflows/baseline.yml@v1

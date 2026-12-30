@@ -58,7 +58,7 @@ function ticketCard(t, d) {
   const pnlCls = t.pnl == null ? "" : t.pnl > 0 ? "win" : "loss";
   const head = el("div", { class: "tk-head", on: { click: () => { card.classList.toggle("open"); card.classList.contains("open") ? openCards.add(t.id) : openCards.delete(t.id); } } },
     el("div", {},
-      el("div", { class: "tk-title" }, `${t.bought_qty}× ${fmtStrike(t.strike)}${t.right}`),
+      el("div", { class: "tk-title" }, contractLabel(t.bought_qty, t.strike, t.right, t.underlying && t.underlying !== "SPY" ? t.underlying + " " : "")),
       el("div", { class: "sub" }, [timeNY(t.opened_at), t.hold_min != null ? `${Math.round(t.hold_min)} min` : null, t.adds ? `${t.adds} add${t.adds > 1 ? "s" : ""}` : null, t.setup].filter(Boolean).join(" · "))),
     el("div", { class: "tk-right" },
       el("div", { class: "tk-pnl " + pnlCls }, t.status === "open" ? "open" : money(t.pnl)),
