@@ -16,7 +16,8 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Next steps (in order)
 
-1. Local Analysis tab (branch `feat/price-bars`): 1-minute option + SPY bars from Alpaca (free plan) for all 500 trades, stored in `bars` on the PC only. Shows high/low while held and prices 30/15 min before and after entry and exit. Switched on by `LOCAL_ANALYSIS=1` in the PC's `.env`; UAT/prod never set it (tab hidden, endpoint 404). Refresh: import the newest export, then `scripts/fetch_bars.py`.
+0. Stats tab: five breakdowns that need no typing (days to expiry, sold vs rode to expiry, trade number of the day, after a win or a loss, ticker), branch `feat/no-typing-breakdowns`. Plan for filling the rest: `docs/WHAT-WORKS.md`.
+1. Local Analysis tab (merged): 1-minute option + SPY bars from Alpaca (free plan) for all 500 trades, stored in `bars` on the PC only. Shows high/low while held and prices 30/15 min before and after entry and exit. Switched on by `LOCAL_ANALYSIS=1` in the PC's `.env`; UAT/prod never set it (tab hidden, endpoint 404). Refresh: import the newest export, then `scripts/fetch_bars.py`.
 1. Next on the data: SPY at every placed time in `webull_orders` (e.g. where SPY was when a stop was set); whether each expired contract finished in the money; breakdowns (chased vs not, by time of day) on the Analysis tab.
 1. Done above (Alpaca, not Webull): option price history per trade (1-min bars): low/high while held, price 15 and 30 min after exit, minutes around entry; early vs late exits. Webull option bars need a paid data subscription; Alpaca option bars are the fallback.
 2. Remove `name: tradetracker` from compose.prod.yaml before prod exists on the same server (UAT and prod would collide). Changing it renames the data volume, so copy the data over when doing it.
@@ -25,7 +26,7 @@ Update it at the end of every working session. Newest notes at the top of each s
 
 ## Waiting on Derek
 
-- Review and merge the `feat/price-bars` PR (Analysis tab, Alpaca bars, call/put colours, UAT pull, VS Code "Data:" tasks). PRs #2, #3, #5, #6 are merged.
+- Questions in `docs/WHAT-WORKS.md`'s PR: which setups he really trades, whether to add "followed my plan?" and "exit reason" to the review, how far back to tag setups.
 - UAT (the phone) still runs the #1 image on purpose; it doesn't update itself. Decide when it should get the newer image (it would bring Tickets/Stats and a Get trades button to the phone).
 - "Get trades" can't work on the PC (Webull only answers whitelisted server IPs; locally it also hit a log-file permission error). Consider hiding it on the local copy.
 - A fresh Webull export covering 2026-12-03, so the 4 trades logged on the phone that day match their fills.

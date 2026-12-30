@@ -39,3 +39,39 @@ def test_enrich_pnl_from_legs():
          "closed_at": "2026-12-03T15:12:00+00:00"}
     t = stats.enrich(t)
     assert t["pnl"] == 100.0 and t["pnl_pct"] == 50.0 and t["hold_min"] == 12.0 and "unlogged" in t["needs"]
+
+
+# ---------- breakdowns that need no typing (work on the whole Webull backfill) ----------
+
+def test_days_to_expiry_buckets():
+    s = stats.summarize([trade(100, expiry="2026-12-03"), trade(-40, expiry="2026-12-04"),
+                         trade(30, expiry="2026-12-05"), trade(-10, expiry="2026-12-19")])
+    assert [(r["key"], r["net"]) for r in s["dte"]] == [("0DTE", 100), ("1DTE", -40), ("2–5 DTE", 30), ("6+ DTE", -10)]
+
+
+def test_exit_type_separates_sold_from_expired():
+    sold = {"action": "SELL", "qty": 1, "price": 1.2, "source": "webull"}
+    expired = {"action": "SELL", "qty": 1, "price": 0, "source": "expired"}
+    s = stats.summarize([trade(50, legs=[sold]), trade(-200, legs=[expired]), trade(-80, legs=[sold, expired])])
+    assert {r["key"]: r["net"] for r in s["exit"]} == {"Sold": 50, "Rode to expiry": -280}
+
+
+def test_trade_number_of_the_day():
+    day = [trade(100, opened_at="2026-12-03T14:40:00+00:00"), trade(-50, opened_at="2026-12-03T15:10:00+00:00"),
+           trade(-20, opened_at="2026-12-03T16:00:00+00:00"), trade(-30, opened_at="2026-12-03T17:00:00+00:00"),
+           trade(-5, opened_at="2026-12-03T18:00:00+00:00")]
+    s = stats.summarize(list(reversed(day)))     # input order must not matter
+    assert [(r["key"], r["net"]) for r in s["nth"]] == [("1st", 100), ("2nd", -50), ("3rd", -20), ("4th +", -35)]
+
+
+def test_after_a_win_or_a_loss():
+    day = [trade(100, opened_at="2026-12-03T14:40:00+00:00"), trade(-50, opened_at="2026-12-03T15:10:00+00:00"),
+           trade(-20, opened_at="2026-12-03T16:00:00+00:00"),
+           trade(10, day="2026-12-04", opened_at="2026-12-04T14:40:00+00:00")]
+    s = stats.summarize(day)
+    assert {r["key"]: r["net"] for r in s["after"]} == {"First of the day": 110, "After a win": -50, "After a loss": -20}
+
+
+def test_underlying_breakdown():
+    s = stats.summarize([trade(100), trade(-30, underlying="QQQ")])
+    assert {r["key"]: r["net"] for r in s["underlying"]} == {"SPY": 100, "QQQ": -30}
