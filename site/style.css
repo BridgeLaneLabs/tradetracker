@@ -144,3 +144,6 @@ button.accent { background: var(--accent); border-color: var(--accent); color: v
 button:disabled { opacity: 1; background: var(--bll-line); color: var(--bll-dim); }
 .seg button + button { border-left: 0; }
 textarea, input, .range { border-color: var(--bll-dim); }
+
+/* the hidden attribute wins over display: flex and friends */
+[hidden] { display: none !important; }
