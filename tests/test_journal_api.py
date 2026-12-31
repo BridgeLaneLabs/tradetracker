@@ -61,3 +61,9 @@ def test_unpriced_trade_has_no_pnl_and_needs_answers(client):
     t = client.post(f"/api/trades/{t['id']}/sell", json={}).json()
     assert t["pnl"] is None
     assert set(t["needs"]) == {"setup", "feeling", "review"}
+
+
+def test_green_screen_theme_is_loaded_and_served(client):
+    # The shared Bridge Lane Labs look: site/bll-theme.css is a copy of the handbook's brand/theme.css.
+    assert "bll-theme.css" in client.get("/").text
+    assert "--bll-phosphor" in client.get("/bll-theme.css").text
